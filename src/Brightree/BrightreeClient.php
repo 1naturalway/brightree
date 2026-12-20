@@ -14,6 +14,7 @@ use Brightree\Services\ReferenceDataService;
 use Brightree\Services\PatientBillingService;
 use Brightree\Services\PickupExchangeService;
 use Brightree\Services\DocumentManagementService;
+use Brightree\Services\DocumentationService;
 
 class BrightreeClient {
   /**
@@ -98,6 +99,10 @@ class BrightreeClient {
 
   public function documentManagementService(): DocumentManagementService {
     return new DocumentManagementService($this->params);
+  }
+
+  public function documentationService(): DocumentationService {
+    return new DocumentationService($this->params);
   }
 
   public function insuranceService(): InsuranceService {

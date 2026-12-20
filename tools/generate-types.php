@@ -65,7 +65,8 @@ const SERVICE_SUBNS = [
   'PricingService' => 'Pricing', 'InsuranceService' => 'Insurance',
   'patientservice' => 'Patient', 'DoctorService' => 'Doctor',
   'ReferenceDataService' => 'ReferenceData', 'UserSecurityService' => 'Security',
-  'DocumentManagementService' => 'Documentation', 'CustomFieldService' => 'CustomField',
+  'DocumentManagementService' => 'DocumentManagement', 'CustomFieldService' => 'CustomField',
+  'DocumentationService' => 'Documentation',
 ];
 
 /**
@@ -136,6 +137,17 @@ function localName(string $qname): string {
   $at = strrpos($qname, '}');
 
   return $at === false ? $qname : substr($qname, $at + 1);
+}
+
+/**
+ * The PHP class name for a schema type. WCF names a type nested in a class
+ * Outer.Inner (vAPIPAR.PARLoadChildrenBitFlags), which PHP cannot declare, so
+ * only the part after the last dot is kept.
+ */
+function phpName(string $local): string {
+  $at = strrpos($local, '.');
+
+  return $at === false ? $local : substr($local, $at + 1);
 }
 
 /** Whether a {namespace}LocalName key names a built-in XSD scalar. */
@@ -226,6 +238,13 @@ function closure(DOMXPath $xp, array $elements, array $types): array {
     }
 
     $described = describe($xp, $types[$t]);
+
+    // A simpleType with no enumeration is another name for its base scalar
+    // (WCF's StreamBody is base64Binary), not an enum with nothing in it.
+    if ($described['kind'] === 'enum' && $described['values'] === []) {
+      continue;
+    }
+
     $seen[$t] = $described;
     if ($described['kind'] === 'enum') {
       continue;
@@ -275,7 +294,7 @@ function phpDoc(string $wsdlName, string $service, ?string $extra = null): strin
   return implode("\n", $lines);
 }
 
-function emitEnum(string $name, string $namespace, array $values, string $service): string {
+function emitEnum(string $name, string $namespace, array $values, string $service, ?string $wsdlName = null): string {
   $seen = [];
   $cases = [];
   foreach ($values as $v) {
@@ -288,11 +307,11 @@ function emitEnum(string $name, string $namespace, array $values, string $servic
   }
 
   return "<?php\n\nnamespace $namespace;\n\n"
-    . phpDoc($name, $service, 'The WSDL declares this as a restricted string; the properties that use it accept either a case of this enum or a raw string.')
+    . phpDoc($wsdlName ?? $name, $service, 'The WSDL declares this as a restricted string; the properties that use it accept either a case of this enum or a raw string.')
     . "\nenum $name: string {\n" . implode("\n", $cases) . "\n}\n";
 }
 
-function emitClass(string $name, string $namespace, array $def, array $resolve, array $arrays, string $service): string {
+function emitClass(string $name, string $namespace, array $def, array $resolve, array $arrays, string $service, ?string $wsdlName = null): string {
   $uses = [];
   $props = [];
 
@@ -346,7 +365,7 @@ function emitClass(string $name, string $namespace, array $def, array $resolve, 
   $body = $props ? "\n" . implode("\n\n", $props) . "\n" : "\n";
 
   return "<?php\n\nnamespace $namespace;\n$useBlock\n"
-    . phpDoc($name, $service)
+    . phpDoc($wsdlName ?? $name, $service)
     . "\nclass " . $name . $extends . " {" . $body . "}\n";
 }
 
@@ -475,7 +494,7 @@ $shortNames = [];
 foreach ($perService as $service => $found) {
   $byLocal = [];
   foreach ($found as $qname => $def) {
-    $byLocal[localName($qname)][] = $qname;
+    $byLocal[phpName(localName($qname))][] = $qname;
   }
   foreach ($byLocal as $local => $qnames) {
     if (count($qnames) === 1) {
@@ -571,9 +590,12 @@ foreach ($perService as $service => $found) {
     $relative = str_replace('\\', '/', substr($namespace, strlen('Brightree\\')));
     $file = SRC_DIR . '/' . $relative . '/' . $short . '.php';
 
+    // Name the schema's own type in the docblock where PHP could not keep it.
+    $wsdlName = str_contains(localName($qname), '.') ? localName($qname) : null;
+
     $code = $def['kind'] === 'enum'
-      ? emitEnum($short, $namespace, $def['values'], $service)
-      : emitClass($short, $namespace, $def, $resolve, $arraysPerService[$service], $service);
+      ? emitEnum($short, $namespace, $def['values'], $service, $wsdlName)
+      : emitClass($short, $namespace, $def, $resolve, $arraysPerService[$service], $service, $wsdlName);
 
     if ($dryRun) {
       echo "would write $file\n";

@@ -33,6 +33,7 @@ final class WsdlContractTest extends TestCase {
       'CustomFieldService' => 'CustomFieldService',
       'DoctorService' => 'DoctorService',
       'DocumentManagementService' => 'DocumentManagementService',
+      'DocumentationService' => 'DocumentationService',
       'InsuranceService' => 'InsuranceService',
       'InventoryService' => 'InventoryService',
       'PatientBillingService' => 'InvoiceService',

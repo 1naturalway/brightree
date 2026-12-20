@@ -361,6 +361,7 @@ if (!$response->SalesOrderCreateResult->Success) {
 | `customFieldService()` | 3 |
 | `doctorService()` | 17 |
 | `documentManagementService()` | 11 |
+| `documentationService()` | 55 |
 | `insuranceService()` | 38 |
 | `inventoryService()` | 40 |
 | `patientBillingService()` | 8 |
